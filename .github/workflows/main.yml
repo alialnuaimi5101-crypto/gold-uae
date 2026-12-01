@@ -1,0 +1,84 @@
+name: Update gold prices
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * *'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: gold-uae-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare website with GoldAPI prices
+        env:
+          GOLDAPI_KEY: ${{ secrets.GOLDAPI_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import math
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          key = os.environ["GOLDAPI_KEY"].strip()
+          if not key:
+              raise SystemExit("GOLDAPI_KEY is missing.")
+
+          request = Request(
+              "https://www.goldapi.io/api/XAU/AED",
+              headers={"x-access-token": key, "Accept": "application/json"},
+          )
+          with urlopen(request, timeout=20) as response:
+              data = json.load(response)
+
+          if data.get("metal") != "XAU" or data.get("currency") != "AED":
+              raise SystemExit("GoldAPI did not return an XAU/AED quote.")
+
+          prices = []
+          for karat in (24, 22, 21, 18):
+              price = float(data[f"price_gram_{karat}k"])
+              if not math.isfinite(price) or price <= 0:
+                  raise SystemExit(f"Invalid price for {karat}k.")
+              prices.append([karat, price])
+
+          quote_time = datetime.fromtimestamp(
+              int(data["timestamp"]), timezone.utc
+          ).strftime("%Y-%m-%d %H:%M UTC")
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          replacements = {
+              "const prices = [[24, 400], [22, 367], [21, 350], [18, 300]];":
+                  f"const prices = {json.dumps(prices)};",
+              "أسعار تجريبية بالدرهم الإماراتي":
+                  f'السعر الفوري بالدرهم الإماراتي · وقت التسعير <bdi>{quote_time}</bdi>',
+              "القيمة التجريبية:": "القيمة التقديرية:",
+          }
+          for old, new in replacements.items():
+              if html.count(old) != 1:
+                  raise SystemExit("index.html differs from the expected version.")
+              html = html.replace(old, new, 1)
+
+          output = Path("_site")
+          output.mkdir(exist_ok=True)
+          (output / "index.html").write_text(html, encoding="utf-8")
+          PY
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
