@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Gold UAE | حاسبة الذهب</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #12110f;
+      color: #fff8e8;
+      font: 1rem/1.6 system-ui, sans-serif;
+    }
+    main { max-width: 32rem; margin: auto; padding: 2rem 1rem; }
+    h1, output { color: #ecc36b; }
+    section {
+      margin-block: 1rem;
+      padding: 1.25rem;
+      border: 1px solid #51422a;
+      border-radius: 1rem;
+      background: #201d17;
+    }
+    h2 { margin: 0; }
+    dt, dd { margin: 0; }
+    dl div {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-block: .5rem;
+      border-bottom: 1px solid #51422a;
+    }
+    label, output { display: block; margin-top: 1rem; }
+    input, select {
+      width: 100%;
+      padding: .65rem;
+      font: inherit;
+      border: 1px solid #796746;
+      border-radius: .5rem;
+    }
+    output { font-weight: bold; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 dir="ltr">Gold UAE</h1>
+    <section>
+      <h2>سعر غرام الذهب</h2>
+      <p>أسعار تجريبية بالدرهم الإماراتي</p>
+      <dl id="prices"></dl>
+    </section>
+
+    <section>
+      <h2>حاسبة الذهب</h2>
+      <label for="karat">العيار</label>
+      <select id="karat"></select>
+
+      <label for="weight">الوزن بالغرام</label>
+      <input id="weight" type="text" inputmode="decimal" placeholder="مثال 13.7">
+
+      <output id="result" for="karat weight" aria-live="polite">أدخل الوزن لحساب القيمة.</output>
+    </section>
+  </main>
+
+  <script>
+    const prices = [[24, 400], [22, 367], [21, 350], [18, 300]];
+    const priceList = document.querySelector('#prices');
+    const karat = document.querySelector('#karat');
+    const weight = document.querySelector('#weight');
+    const result = document.querySelector('#result');
+    const money = new Intl.NumberFormat('ar-AE', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+    for (const [grade, price] of prices) {
+      const row = document.createElement('div');
+      const label = document.createElement('dt');
+      const value = document.createElement('dd');
+      label.textContent = `عيار ${grade}`;
+      value.textContent = `${money.format(price)} د.إ`;
+      row.append(label, value);
+      priceList.append(row);
+      karat.add(new Option(`عيار ${grade}`, price));
+    }
+
+    function calculate() {
+      const input = weight.value.trim()
+        .replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit))
+        .replace(/[٫,]/g, '.');
+      const grams = Number(input);
+      const total = grams * Number(karat.value);
+
+      if (!input) {
+        result.textContent = 'أدخل الوزن لحساب القيمة.';
+      } else if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(input) || grams <= 0 || !Number.isFinite(total)) {
+        result.textContent = 'أدخل وزنًا صالحًا أكبر من صفر.';
+      } else {
+        result.textContent = `القيمة التجريبية: ${money.format(total)} د.إ`;
+      }
+    }
+
+    weight.addEventListener('input', calculate);
+    karat.addEventListener('change', calculate);
+  </script>
+</body>
+</html>
